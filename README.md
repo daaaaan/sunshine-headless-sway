@@ -86,6 +86,26 @@ Edit `~/.config/sunshine/apps.json` to add Steam games. Find the app ID on [Stea
 
 Restart Sunshine after editing: `systemctl --user restart sunshine-headless.service`
 
+## Running Wine-based launchers (Heroic, Lutris, Ubisoft Connect, etc.)
+
+Native Linux launchers (Heroic, Lutris) generally work fine with a plain `cmd` entry pointed at the binary, same as any other app. Windows-only launchers run under Wine (e.g. Ubisoft Connect, GOG Galaxy) need two extra things this repo doesn't set up by default. `sway-sunshine/start-wine-launcher.sh` is a template covering both -- copy it and fill in your `WINEPREFIX` and executable path.
+
+### The fake systray window
+
+Wine's `explorer.exe` renders a fallback for any app using the Windows system tray API as its own tiny floating window, since there's no real host tray/`StatusNotifierWatcher` in this headless session for it to dock into. It shows up as a small (~164x79px), title-less, always-on-top window sitting over whatever's streaming, movable but with no visible way to close it. The `for_window [class="explorer.exe"] move to scratchpad` rule in `sway-sunshine/config` hides it. Killing the window instead of scratchpadding it isn't a good substitute -- `explorer.exe` backs other Wine shell services too.
+
+### Capping the resolution a game can request
+
+The headless Sway output has no real monitor behind it, so nothing stops a game from switching to a resolution larger than what Moonlight actually negotiated -- confirmed directly, a game switched itself to 4K from its own in-game display settings while the client had negotiated 1080p. `set-resolution.sh` only sets the output's size once, at session start; it isn't an enforced ceiling a game can't exceed later.
+
+The fix is Wine's own explicit virtual desktop feature: `wine explorer /desktop=Default,WxH your-launcher.exe` runs the launcher (and anything it spawns, e.g. a game) inside a Wine-managed virtual desktop capped to `WxH`. This makes Wine's own emulated monitor report only that one size, so a game genuinely cannot see or request anything larger -- not just get denied after asking. `start-wine-launcher.sh` computes `WxH` by querying the headless output's current mode directly (`swaymsg -t get_outputs`) rather than trusting `SUNSHINE_CLIENT_WIDTH`/`HEIGHT` to be forwarded into the script's own environment, since `set-resolution.sh`'s prep-cmd is guaranteed to have already set it correctly moments earlier.
+
+This is a per-launch CLI flag, not a registry setting Wine persists -- it has zero effect if the same launcher is ever run outside this setup (e.g. directly on your normal desktop), so there's no risk of a Moonlight session's resolution cap leaking into unrelated use of the same Wine prefix.
+
+### Why this needs `wait-for-exit.sh`'s redraw nudge
+
+A launcher that hands off to a game and later regains its own window (see [Ending sessions cleanly](#ending-sessions-cleanly-cmd-vs-detached)) can hit a Sunshine capture bug: the reclaimed window is completely healthy from Sway's own perspective (correct size, `visible: true`, `fullscreen_mode: 1`), but Sunshine's damage-tracked capture shows a stale black frame instead of it. The same toggle also fixes a separate, unrelated symptom seen on a plain first launch -- a stray client-side titlebar visible despite Sway already reporting the window as fullscreen. `wait-for-exit.sh` applies this nudge automatically on every window-set change, so a launcher entry using it gets this fix for free; no extra wiring needed in `start-wine-launcher.sh` itself.
+
 ## How it works
 
 ### NVIDIA + headless Sway renderer
@@ -303,6 +323,7 @@ Open Moonlight, find your host, and pair using the PIN at `https://YOUR_HOST:479
 │   ├── restore-default-sink.sh # Prevents Sunshine from hijacking host audio
 │   ├── start-steam-game.sh     # Launches Steam, tracked via wait-for-exit.sh
 │   ├── stop-steam-game.sh      # Undo-cmd cleanup for Steam entries
+│   ├── start-wine-launcher.sh  # Template for Wine-based launchers (see below)
 │   └── wait-for-exit.sh        # Generic app-exit detection for `cmd` entries
 ├── sunshine/
 │   ├── sunshine.conf           # Sunshine server config

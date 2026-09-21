@@ -186,6 +186,18 @@ sudo udevadm trigger --subsystem-match=input
 - Test manually: `SWAYSOCK=/run/user/$(id -u)/sway-sunshine.sock swaymsg -t get_tree`
 - If the socket is stale after a restart, the `ExecStartPre` cleanup in the service handles it
 
+### `cmd`/`detached` entries with spaces or quotes fail silently
+
+If a `cmd` or `detached` string needs a quoted argument with spaces (e.g. a Wine command with `WINEPREFIX="/path with spaces"` or a quoted Windows path), Sunshine may log `Boost failed to parse command ... because unknown escape sequence` and then run something other than what you wrote -- confirmed directly, a literal backslash in a Windows path (`C:\Program Files\...`) triggered this, and separately, wrapping the whole command in **single** quotes for grouping produced silently wrong argv (Sunshine's command-line parsing follows **Windows-style argv rules**, not POSIX shell rules -- single quotes aren't a quoting character at all, only double quotes are, and literal backslashes need care).
+
+If your command needs shell-level quoting or environment variables, wrap the whole thing in `sh -c "..."` with double quotes for the outer grouping and single quotes for anything inside that needs its own grouping, so Wine/bash does the actual parsing instead of Sunshine's own tokenizer:
+
+```json
+"cmd": "sh -c \"env WINEPREFIX='/path with spaces' wine 'C:/quoted/path/game.exe'\""
+```
+
+Check `~/.config/sunshine/sunshine.log` for `Boost failed to parse command` after editing `apps.json` to confirm your entry parses as intended.
+
 ### Audio bleeds to host
 
 - Verify `audio_sink = sink-sunshine-stereo` is in `~/.config/sunshine/sunshine.conf`

@@ -119,6 +119,34 @@ ls /run/user/$(id -u)/wayland-*
 
 Sway creates its IPC socket at the path specified by `SWAYSOCK` (`/run/user/<uid>/sway-sunshine.sock`). The service cleans up stale sockets on restart via `ExecStartPre`. All `swaymsg` commands in the apps and scripts reference this socket explicitly.
 
+### Ending sessions cleanly (`cmd` vs `detached`)
+
+Sunshine app entries can run their launch command as `detached` (fire-and-forget -- Sunshine never checks on it again) or `cmd` (tracked -- Sunshine waits on the process and ends the Moonlight session when it exits).
+
+`detached` is easy to reach for since `swaymsg exec` itself returns immediately, but it means quitting Steam (or any app) leaves the Moonlight session connected and streaming an empty desktop until you manually disconnect. `start-steam-game.sh` and `apps.json` in this repo use `cmd`, with `wait-for-exit.sh` doing the actual waiting.
+
+The tricky part is that `swaymsg exec` detaches the real process from the calling script's own child-process tree -- there's no `$!` to `wait` on. `wait-for-exit.sh` bridges that gap by polling Sway's own window tree (`swaymsg -t get_tree`) instead of tracking a specific pid or process name. It tracks the *set* of pids currently owning a window and considers the app gone once that set is empty and every pid that was ever in it is confirmed dead (`kill -0`). This also lets one launcher hand off to a child process (a game launcher starting a game) without the handoff gap being mistaken for the app quitting -- see the comments in the script for the three narrower approaches that were tried and broke on that exact case.
+
+To use it in your own app entries:
+
+```json
+{
+  "name": "My Game",
+  "cmd": "/home/YOUR_USER/.config/sway-sunshine/start-my-game.sh",
+  ...
+}
+```
+
+```bash
+#!/bin/bash
+# start-my-game.sh
+export SWAYSOCK="/run/user/$(id -u)/sway-sunshine.sock"
+swaymsg exec "my-game-command"
+"$(dirname "$0")/wait-for-exit.sh"
+```
+
+`wait-for-exit.sh` also applies a "redraw nudge" (toggling the resulting window's fullscreen state off then on) whenever the tracked window set changes. This isn't just cosmetic -- see [Running Wine-based launchers](#running-wine-based-launchers-heroic-lutris-ubisoft-connect-etc) for why it's necessary for some apps, not just a nice-to-have.
+
 ## Troubleshooting
 
 ### Blank display / error code -1
@@ -272,7 +300,10 @@ Open Moonlight, find your host, and pair using the PIN at `https://YOUR_HOST:479
 │   ├── config                  # Headless Sway compositor config (input isolation)
 │   ├── set-resolution.sh       # Dynamic resolution on connect
 │   ├── reset-resolution.sh     # Reset resolution on disconnect
-│   └── restore-default-sink.sh # Prevents Sunshine from hijacking host audio
+│   ├── restore-default-sink.sh # Prevents Sunshine from hijacking host audio
+│   ├── start-steam-game.sh     # Launches Steam, tracked via wait-for-exit.sh
+│   ├── stop-steam-game.sh      # Undo-cmd cleanup for Steam entries
+│   └── wait-for-exit.sh        # Generic app-exit detection for `cmd` entries
 ├── sunshine/
 │   ├── sunshine.conf           # Sunshine server config
 │   └── apps.json               # Game/app entries for Moonlight

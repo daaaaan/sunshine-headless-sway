@@ -27,3 +27,13 @@ input "48879:57005:Mouse_passthrough_(absolute)" accel_profile flat
 
 # Keybinding to launch a terminal (useful for debugging)
 bindsym Mod4+Return exec foot
+
+# Wine's explorer.exe renders a fallback for apps using the Windows system
+# tray API (e.g. game launchers like Ubisoft Connect) as its own tiny
+# floating window, since there's no real host tray/StatusNotifierWatcher in
+# this headless session for it to dock into. Confirmed directly:
+# class="explorer.exe", no title, ~164x79px, always-on-top over whatever's
+# streaming. Scratchpad it instead of killing it -- explorer.exe backs
+# other Wine shell services too. See "Running Wine-based launchers" in the
+# README.
+for_window [class="explorer.exe"] move to scratchpad

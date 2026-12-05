@@ -1,5 +1,18 @@
 # Headless Sway + Sunshine Game Streaming
 
+> **This repository is no longer maintained and has been archived (December 2026).**
+> It still works as a starting point, but several forks have carried it further and fixed
+> open issues here. Ones worth looking at:
+>
+> - [moedesux/sunshine-headless-sway](https://github.com/moedesux/sunshine-headless-sway) (Hyprland hosts, NVIDIA/uwsm fixes, audio isolation, Lutris and Heroic)
+> - [benjcrich/sunshine-headless-sway](https://github.com/benjcrich/sunshine-headless-sway) (CachyOS + NVIDIA rework, display detection, uninstall script)
+> - [phamaralbr/sunshine-headless-sway](https://github.com/phamaralbr/sunshine-headless-sway) (input isolation with a dedicated seat)
+> - [linkion/steam-headless-sway](https://github.com/linkion/steam-headless-sway) (seat-tag input isolation, PipeWire routing, cursor scaling)
+> - [akamamara/sunshine-headless-sway](https://github.com/akamamara/sunshine-headless-sway) (per-game systemd units, reworked installer)
+> - [corporategoth/sunshine-headless-sway](https://github.com/corporategoth/sunshine-headless-sway) (clean session exit, Wine launcher support)
+>
+> Thanks to everyone who forked, filed issues and sent pull requests.
+
 > **DISCLAIMER**: This is provided as-is with absolutely no warranty or guarantee. Use at your own risk. This may break your system, eat your configs, set your GPU on fire, or summon an elder god. The author(s) take no responsibility for anything that happens as a result of using this software. You have been warned.
 
 ![Architecture Diagram](diagram.svg)

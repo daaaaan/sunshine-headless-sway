@@ -39,3 +39,9 @@ elif [ "$APPID" = "0" ]; then
 else
     swaymsg exec "steam -applaunch $APPID"
 fi
+
+# Block until Steam actually closes, so Sunshine (running this as `cmd`, not
+# `detached` -- see the README's "Ending sessions cleanly" section) ends the
+# Moonlight session automatically instead of leaving the stream showing an
+# empty desktop until a manual disconnect.
+"$(dirname "$0")/wait-for-exit.sh"
